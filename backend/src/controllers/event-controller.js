@@ -2,12 +2,20 @@ import mongoose from "mongoose";
 import Event from "../models/event-model.js";
 import { todayStart } from "../utils/date.js";
 
-const KORUNAN_ALANLAR = ["_id", "createdAt", "updatedAt", "__v"];
+const KORUNAN_ALANLAR = ["_id", "createdAt", "updatedAt", "__v", "owner"];
 
 function notFound(res) {
   return res.status(404).json({
     error: {
       message: "Event not found",
+    },
+  });
+}
+
+function forbidden(res) {
+  return res.status(403).json({
+    error: {
+      message: "Forbidden: You are not the owner of this event",
     },
   });
 }
@@ -89,6 +97,7 @@ export async function createEvent(req, res, next) {
       location: location ?? "",
       description: description ?? "",
       image: image ?? "",
+      owner: req.user.id,
     });
 
     const savedEvent = await newEvent.save();
@@ -110,6 +119,13 @@ export async function createEvent(req, res, next) {
 export async function updateEvent(req, res, next) {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return notFound(res);
+
+    const existingEvent = await Event.findById(req.params.id);
+    if (!existingEvent) return notFound(res);
+
+    if (!existingEvent.owner || !existingEvent.owner.equals(req.user.id)) {
+      return forbidden(res);
+    }
 
     const body = req.body ?? {};
     if (Object.keys(body).length === 0) {
@@ -154,9 +170,14 @@ export async function deleteEvent(req, res, next) {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return notFound(res);
 
-    const event = await Event.findByIdAndDelete(req.params.id);
-    if (!event) return notFound(res);
+    const existingEvent = await Event.findById(req.params.id);
+    if (!existingEvent) return notFound(res);
 
+    if (!existingEvent.owner || !existingEvent.owner.equals(req.user.id)) {
+      return forbidden(res);
+    }
+
+    await existingEvent.deleteOne();
     res.status(204).end();
   } catch (err) {
     next(err);
