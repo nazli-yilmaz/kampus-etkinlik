@@ -1,20 +1,32 @@
-
 import {
   createContext,
+  useCallback,
   useContext,
+  useEffect,
   useState,
   type ReactNode,
 } from "react";
-
-import type { CampusEvent } from "../types/campus-event";
-import { events as initialEvents } from "../data/events";
+import { getErrorMessage } from "../api/client";
+import {
+  createEvent as createEventService,
+  deleteEvent as deleteEventService,
+  getEvents,
+  updateEvent as updateEventService,
+  type GetEventsParams,
+} from "../api/event-service";
+import type { CampusEvent, EventPayload } from "../types/campus-event";
 
 interface EventsContextType {
   events: CampusEvent[];
-  addEvent: (event: Omit<CampusEvent, "id">) => void;
-  updateEvent: (id: string, updatedEvent: Omit<CampusEvent, "id">) => void;
-  deleteEvent: (id: string) => void;
-  getEventById: (id: string) => CampusEvent | undefined;
+  loading: boolean;
+  error: string;
+  refreshEvents: (params?: GetEventsParams) => Promise<void>;
+  addEvent: (event: EventPayload) => Promise<CampusEvent>;
+  updateEvent: (
+    id: string,
+    updatedEvent: Partial<EventPayload>
+  ) => Promise<CampusEvent>;
+  deleteEvent: (id: string) => Promise<void>;
 }
 
 const EventsContext = createContext<EventsContextType | undefined>(undefined);
@@ -24,47 +36,92 @@ interface EventsProviderProps {
 }
 
 export function EventsProvider({ children }: EventsProviderProps) {
-  const [events, setEvents] = useState<CampusEvent[]>(initialEvents);
+  const [events, setEvents] = useState<CampusEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const addEvent = (event: Omit<CampusEvent, "id">) => {
-    const newEvent: CampusEvent = {
-      ...event,
-      id: crypto.randomUUID(),
+  const refreshEvents = useCallback(async (params?: GetEventsParams) => {
+    setLoading(true);
+    setError("");
+    try {
+      const data = await getEvents(params);
+      setEvents(data);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadInitialEvents() {
+      try {
+        const data = await getEvents();
+        if (isMounted) {
+          setEvents(data);
+        }
+      } catch (err) {
+        if (isMounted) {
+          setError(getErrorMessage(err));
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadInitialEvents();
+
+    return () => {
+      isMounted = false;
     };
+  }, []);
 
-    setEvents((currentEvents) => [...currentEvents, newEvent]);
+  const addEvent = async (event: EventPayload): Promise<CampusEvent> => {
+    const created = await createEventService(event);
+    setEvents((currentEvents) => [...currentEvents, created]);
+    return created;
   };
 
-  const updateEvent = (
+  const updateEvent = async (
     id: string,
-    updatedEvent: Omit<CampusEvent, "id">
-  ) => {
+    updatedEvent: Partial<EventPayload>
+  ): Promise<CampusEvent> => {
+    const updated = await updateEventService(id, updatedEvent);
     setEvents((currentEvents) =>
-      currentEvents.map((event) =>
-        event.id === id ? { ...updatedEvent, id } : event
-      )
+      currentEvents.map((event) => (event._id === id ? updated : event))
     );
+    return updated;
   };
 
-  const deleteEvent = (id: string) => {
+  const deleteEvent = async (id: string): Promise<void> => {
+    await deleteEventService(id);
     setEvents((currentEvents) =>
-      currentEvents.filter((event) => event.id !== id)
+      currentEvents.filter((event) => event._id !== id)
     );
-  };
-
-  const getEventById = (id: string) => {
-    return events.find((event) => event.id === id);
   };
 
   return (
     <EventsContext.Provider
-      value={{ events, addEvent, updateEvent, deleteEvent, getEventById }}
+      value={{
+        events,
+        loading,
+        error,
+        refreshEvents,
+        addEvent,
+        updateEvent,
+        deleteEvent,
+      }}
     >
       {children}
     </EventsContext.Provider>
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useEvents() {
   const context = useContext(EventsContext);
 

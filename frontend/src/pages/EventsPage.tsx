@@ -1,30 +1,23 @@
-
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 
 import { useEvents } from "../context/EventsContext";
 import EventList from "../components/events/EventList";
 import EventFilter from "../components/events/EventFilter";
 import type { Category } from "../types/campus-event";
 
+const CATEGORIES: Category[] = ["Seminer", "Atölye", "Söyleşi", "Yarışma"];
+
 function EventsPage() {
-  const { events } = useEvents();
+  const { events, loading, error, refreshEvents } = useEvents();
+  const navigate = useNavigate();
 
   const [searchText, setSearchText] = useState("");
   const [category, setCategory] = useState<Category | "">("");
 
-  const categories = [...new Set(events.map((event) => event.category))];
-
-  const filteredEvents = events.filter((event) => {
-    const matchesSearch =
-      event.title.toLowerCase().includes(searchText.toLowerCase()) ||
-      event.location.toLowerCase().includes(searchText.toLowerCase());
-
-    const matchesCategory =
-      category === "" || event.category === category;
-
-    return matchesSearch && matchesCategory;
-  });
+  useEffect(() => {
+    refreshEvents({ search: searchText, category });
+  }, [searchText, category, refreshEvents]);
 
   return (
     <main>
@@ -35,22 +28,31 @@ function EventsPage() {
       <EventFilter
         searchText={searchText}
         category={category}
-        categories={categories}
+        categories={CATEGORIES}
         onSearchChange={setSearchText}
         onCategoryChange={setCategory}
       />
 
-      <p>Bulunan etkinlik sayısı: {filteredEvents.length}</p>
-
-      <EventList
-        events={filteredEvents}
-        onDetails={(id) => {
-          window.location.href = `/etkinlik/${id}`;
-        }}
-      />
-
-      {filteredEvents.length === 0 && (
-        <p>Aramanızla eşleşen etkinlik bulunamadı.</p>
+      {loading ? (
+        <p>Yükleniyor...</p>
+      ) : error ? (
+        <p className="form-hata-mesaji" role="alert">
+          {error}
+        </p>
+      ) : events.length === 0 ? (
+        <p>
+          {searchText.trim() || category
+            ? "Aradığın kriterlere uygun etkinlik bulunamadı."
+            : "Henüz etkinlik yok."}
+        </p>
+      ) : (
+        <>
+          <p>Bulunan etkinlik sayısı: {events.length}</p>
+          <EventList
+            events={events}
+            onDetails={(id) => navigate(`/etkinlik/${id}`)}
+          />
+        </>
       )}
     </main>
   );

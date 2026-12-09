@@ -1,24 +1,45 @@
-
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { useEvents } from "../context/EventsContext";
+import { getErrorMessage } from "../api/client";
+import { getUpcomingEvents } from "../api/event-service";
 import EventList from "../components/events/EventList";
+import type { CampusEvent } from "../types/campus-event";
 
 function HomePage() {
-  const { events } = useEvents();
   const navigate = useNavigate();
+  const [events, setEvents] = useState<CampusEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const today = new Date();
-  const todayString = [
-    today.getFullYear(),
-    String(today.getMonth() + 1).padStart(2, "0"),
-    String(today.getDate()).padStart(2, "0"),
-  ].join("-");
+  useEffect(() => {
+    let isMounted = true;
 
-  const featuredEvents = events
-    .filter((event) => event.date >= todayString)
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .slice(0, 3);
+    async function fetchUpcoming() {
+      setLoading(true);
+      setError("");
+      try {
+        const data = await getUpcomingEvents();
+        if (isMounted) {
+          setEvents(data);
+        }
+      } catch (err) {
+        if (isMounted) {
+          setError(getErrorMessage(err));
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    fetchUpcoming();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   return (
     <main>
@@ -28,18 +49,24 @@ function HomePage() {
 
         <h2>Yaklaşan Etkinlikler</h2>
 
-        {featuredEvents.length > 0 ? (
+        {loading ? (
+          <p>Yükleniyor...</p>
+        ) : error ? (
+          <p className="form-hata-mesaji" role="alert">
+            {error}
+          </p>
+        ) : events.length === 0 ? (
+          <p>Henüz etkinlik yok.</p>
+        ) : (
           <EventList
-            events={featuredEvents}
+            events={events}
             onDetails={(id) => navigate(`/etkinlik/${id}`)}
           />
-        ) : (
-          <p>Şu anda yaklaşan etkinlik bulunmuyor.</p>
         )}
 
         <Link to="/etkinlikler" className="all-events-link">
-  Tüm Etkinlikleri Gör
-</Link>
+          Tüm Etkinlikleri Gör
+        </Link>
       </section>
     </main>
   );

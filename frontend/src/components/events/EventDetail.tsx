@@ -1,14 +1,19 @@
-
 import type { CampusEvent } from "../../types/campus-event";
 import { formatDate } from "../../utils/format-date";
 
 interface EventDetailProps {
   event: CampusEvent;
+  canEdit?: boolean;
   onBack: () => void;
   onEdit: (eventId: string) => void;
 }
 
-function EventDetail({ event, onBack, onEdit }: EventDetailProps) {
+function EventDetail({
+  event,
+  canEdit = false,
+  onBack,
+  onEdit,
+}: EventDetailProps) {
   return (
     <>
       <h2>{event.title}</h2>
@@ -16,10 +21,7 @@ function EventDetail({ event, onBack, onEdit }: EventDetailProps) {
       <div className="event-detail">
         {event.image && (
           <div className="event-image">
-            <img
-              src={event.image}
-              alt={`${event.title} afişi`}
-            />
+            <img src={event.image} alt={`${event.title} afişi`} />
           </div>
         )}
 
@@ -43,12 +45,11 @@ function EventDetail({ event, onBack, onEdit }: EventDetailProps) {
 
           <p>{event.description}</p>
 
-          <button
-            type="button"
-            onClick={() => onEdit(event.id)}
-          >
-            Bu etkinliği güncelle
-          </button>
+          {canEdit && (
+            <button type="button" onClick={() => onEdit(event._id)}>
+              Bu etkinliği güncelle
+            </button>
+          )}
 
           <button type="button" onClick={onBack}>
             Etkinlik listesine dön

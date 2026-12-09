@@ -1,4 +1,3 @@
-
 import type { CampusEvent } from "../../types/campus-event";
 import EventCard from "./EventCard";
 
@@ -9,17 +8,13 @@ interface EventListProps {
 
 function EventList({ events, onDetails }: EventListProps) {
   if (events.length === 0) {
-    return <p>Aradığın kriterlere uygun etkinlik bulunamadı.</p>;
+    return <p>Henüz etkinlik yok.</p>;
   }
 
   return (
     <div className="event-grid">
       {events.map((event) => (
-        <EventCard
-          key={event.id}
-          event={event}
-          onDetails={onDetails}
-        />
+        <EventCard key={event._id} event={event} onDetails={onDetails} />
       ))}
     </div>
   );

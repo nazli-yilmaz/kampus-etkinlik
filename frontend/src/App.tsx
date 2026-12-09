@@ -1,10 +1,10 @@
-
 import { useEffect } from "react";
 import { Routes, Route, useLocation } from "react-router-dom";
 
 import Header from "./components/layout/Header";
 import Navigation from "./components/layout/Navigation";
 import Footer from "./components/layout/Footer";
+import ProtectedRoute from "./components/auth/ProtectedRoute";
 
 import HomePage from "./pages/HomePage";
 import EventsPage from "./pages/EventsPage";
@@ -37,9 +37,30 @@ function App() {
         <Route path="/" element={<HomePage />} />
         <Route path="/etkinlikler" element={<EventsPage />} />
         <Route path="/etkinlik/:id" element={<EventDetailPage />} />
-        <Route path="/admin" element={<AdminPage />} />
-        <Route path="/etkinlik-ekle" element={<AddEventPage />} />
-        <Route path="/etkinlik-duzenle/:id" element={<EditEventPage />} />
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute>
+              <AdminPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/etkinlik-ekle"
+          element={
+            <ProtectedRoute>
+              <AddEventPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/etkinlik-duzenle/:id"
+          element={
+            <ProtectedRoute>
+              <EditEventPage />
+            </ProtectedRoute>
+          }
+        />
         <Route path="/giris" element={<LoginPage />} />
         <Route path="/kayit" element={<RegisterPage />} />
         <Route path="/sifremi-unuttum" element={<ForgotPasswordPage />} />
